@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FDES Matcher — Enrichissement automatique de DPGF</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --cream: #F7F4EE;
+    --ink: #1C1C1A;
+    --ink-muted: #6B6860;
+    --ink-faint: #A8A49E;
+    --green: #2D6A4F;
+    --green-light: #D8F3DC;
+    --green-mid: #74C69D;
+    --amber: #B5641A;
+    --amber-light: #FFF3E0;
+    --blue: #1A3A5C;
+    --blue-light: #E8F0F8;
+    --border: rgba(28,28,26,0.12);
+    --border-strong: rgba(28,28,26,0.25);
+    --radius: 10px;
+    --radius-lg: 16px;
+  }
+
+  html { font-size: 16px; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--cream);
+    color: var(--ink);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  /* ── HEADER ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 1.5rem 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #fff;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 36px; height: 36px;
+    background: var(--green);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .logo-icon svg { width: 20px; height: 20px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; }
+
+  .logo-text {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.25rem;
+    color: var(--ink);
+    letter-spacing: -0.02em;
+  }
+
+  .logo-sub {
+    font-size: 0.75rem;
+    color: var(--ink-muted);
+    font-weight: 300;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .badge-beta {
+    font-size: 0.7rem;
+    font-weight: 500;
+    background: var(--green-light);
+    color: var(--green);
+    padding: 3px 10px;
+    border-radius: 20px;
+    letter-spacing: 0.04em;
+  }
+
+  /* ── MAIN LAYOUT ── */
+  main {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 3rem 2rem;
+  }
+
+  .hero {
+    text-align: center;
+    margin-bottom: 3rem;
+  }
+
+  .hero h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(2rem, 5vw, 2.8rem);
+    line-height: 1.2;
+    letter-spacing: -0.03em;
+    margin-bottom: 1rem;
+    color: var(--ink);
+  }
+
+  .hero h1 em {
+    font-style: italic;
+    color: var(--green);
+  }
+
+  .hero p {
+    font-size: 1.05rem;
+    color: var(--ink-muted);
+    max-width: 520px;
+    margin: 0 auto;
+    font-weight: 300;
+  }
+
+  /* ── STEPS ── */
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    margin-bottom: 2.5rem;
+  }
+
+  .step {
+    background: #fff;
+    padding: 1.25rem 1.5rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .step-num {
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: var(--green);
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 500;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .step-num.done { background: var(--green-mid); }
+  .step-num.active { background: var(--green); box-shadow: 0 0 0 3px var(--green-light); }
+
+  .step h3 { font-size: 0.85rem; font-weight: 500; margin-bottom: 2px; }
+  .step p  { font-size: 0.78rem; color: var(--ink-muted); font-weight: 300; }
+
+  /* ── UPLOAD ZONES ── */
+  .uploads {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+
+  .upload-zone {
+    background: #fff;
+    border: 1.5px dashed var(--border-strong);
+    border-radius: var(--radius-lg);
+    padding: 2rem 1.5rem;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    position: relative;
+  }
+
+  .upload-zone:hover { border-color: var(--green); background: #FAFAF8; }
+  .upload-zone.dragover { border-color: var(--green); background: var(--green-light); }
+  .upload-zone.has-file { border-style: solid; border-color: var(--green); }
+
+  .upload-zone input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+
+  .upload-icon {
+    width: 44px; height: 44px;
+    border-radius: 10px;
+    background: var(--cream);
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 1rem;
+  }
+
+  .upload-icon svg { width: 22px; height: 22px; stroke: var(--ink-muted); fill: none; stroke-width: 1.5; stroke-linecap: round; }
+  .upload-zone.has-file .upload-icon { background: var(--green-light); }
+  .upload-zone.has-file .upload-icon svg { stroke: var(--green); }
+
+  .upload-label { font-size: 0.85rem; font-weight: 500; margin-bottom: 4px; }
+  .upload-hint  { font-size: 0.75rem; color: var(--ink-muted); font-weight: 300; }
+  .upload-name  { font-size: 0.78rem; color: var(--green); font-weight: 500; margin-top: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* ── CONFIG PANEL ── */
+  .config-panel {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .config-panel h3 {
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--ink-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 1rem;
+  }
+
+  .config-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+
+  .config-item label {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 500;
+    margin-bottom: 6px;
+    color: var(--ink-muted);
+  }
+
+  select {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    color: var(--ink);
+    background: var(--cream);
+    appearance: none;
+    cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236B6860' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    padding-right: 32px;
+  }
+
+  /* ── CTA BUTTON ── */
+  .cta {
+    width: 100%;
+    padding: 1rem 2rem;
+    background: var(--green);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 1rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 1.5rem;
+  }
+
+  .cta:hover { background: #235C41; }
+  .cta:active { transform: scale(0.99); }
+  .cta:disabled { background: var(--ink-faint); cursor: not-allowed; }
+  .cta svg { width: 18px; height: 18px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; flex-shrink: 0; }
+
+  /* ── PROGRESS ── */
+  #progress-area {
+    display: none;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .progress-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 1rem;
+  }
+
+  .spinner {
+    width: 18px; height: 18px;
+    border: 2px solid var(--green-light);
+    border-top-color: var(--green);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    flex-shrink: 0;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .progress-label { font-size: 0.9rem; font-weight: 500; }
+  .progress-sub   { font-size: 0.78rem; color: var(--ink-muted); }
+
+  .progress-bar-wrap {
+    background: var(--cream);
+    border-radius: 4px;
+    height: 4px;
+    overflow: hidden;
+    margin-top: 12px;
+  }
+
+  .progress-bar {
+    height: 100%;
+    background: var(--green);
+    border-radius: 4px;
+    width: 0%;
+    transition: width 0.4s ease;
+  }
+
+  /* ── LOG ── */
+  #log {
+    background: var(--cream);
+    border-radius: var(--radius);
+    padding: 1rem;
+    font-size: 0.78rem;
+    color: var(--ink-muted);
+    max-height: 160px;
+    overflow-y: auto;
+    margin-top: 1rem;
+    font-family: 'DM Sans', sans-serif;
+    line-height: 1.8;
+  }
+
+  .log-entry { display: flex; gap: 8px; }
+  .log-entry .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green-mid); flex-shrink: 0; margin-top: 7px; }
+  .log-entry.warn .dot { background: var(--amber); }
+  .log-entry.done .dot { background: var(--green); }
+
+  /* ── RESULTS ── */
+  #result-area {
+    display: none;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.5rem;
+  }
+
+  .result-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1.25rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .result-title { font-family: 'DM Serif Display', serif; font-size: 1.2rem; }
+
+  .result-stats {
+    display: flex;
+    gap: 1.5rem;
+  }
+
+  .stat { text-align: center; }
+  .stat-n { font-size: 1.5rem; font-weight: 500; color: var(--green); display: block; line-height: 1; }
+  .stat-l { font-size: 0.72rem; color: var(--ink-muted); margin-top: 4px; display: block; }
+
+  /* ── PREVIEW TABLE ── */
+  .table-wrap {
+    overflow-x: auto;
+    margin-bottom: 1.5rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+  th {
+    background: var(--cream);
+    padding: 8px 12px;
+    text-align: left;
+    font-weight: 500;
+    font-size: 0.72rem;
+    color: var(--ink-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  td {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+    line-height: 1.4;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #FAFAF8; }
+
+  .fdes-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 500;
+    margin-bottom: 3px;
+    line-height: 1.6;
+  }
+
+  .fdes-exact   { background: var(--green-light); color: var(--green); }
+  .fdes-approx  { background: var(--amber-light); color: var(--amber); }
+  .fdes-na      { background: var(--cream); color: var(--ink-faint); font-style: italic; }
+  .fdes-dup     { background: var(--blue-light); color: var(--blue); }
+
+  /* ── DOWNLOAD ── */
+  .btn-download {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    background: var(--green);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background 0.2s;
+  }
+
+  .btn-download:hover { background: #235C41; }
+  .btn-download svg { width: 16px; height: 16px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; }
+
+  .btn-reset {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    background: transparent;
+    color: var(--ink-muted);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: background 0.2s;
+    margin-left: 10px;
+  }
+
+  .btn-reset:hover { background: var(--cream); }
+
+  /* ── FOOTER ── */
+  footer {
+    text-align: center;
+    padding: 2rem;
+    font-size: 0.75rem;
+    color: var(--ink-faint);
+    border-top: 1px solid var(--border);
+    margin-top: 4rem;
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 620px) {
+    .uploads, .config-grid, .steps { grid-template-columns: 1fr; }
+    .result-header { flex-direction: column; align-items: flex-start; gap: 1rem; }
+    main { padding: 2rem 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 24 24"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2v-4M9 21H5a2 2 0 0 1-2-2v-4m0 0h18"/></svg>
+    </div>
+    <div>
+      <div class="logo-text">FDES Matcher</div>
+      <div class="logo-sub">Enrichissement DPGF automatique</div>
+    </div>
+  </div>
+  <span class="badge-beta">Bêta</span>
+</header>
+
+<main>
+  <div class="hero">
+    <h1>Associez vos <em>FDES</em><br>à votre DPGF en quelques secondes</h1>
+    <p>Déposez votre CCTP et votre DPGF, laissez l'IA identifier et associer les fiches environnementales pertinentes à chaque ligne d'ouvrage.</p>
+  </div>
+
+  <div class="steps">
+    <div class="step">
+      <div class="step-num active" id="s1">1</div>
+      <div>
+        <h3>Déposez vos fichiers</h3>
+        <p>CCTP (PDF) + DPGF (Excel)</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num" id="s2">2</div>
+      <div>
+        <h3>Analyse automatique</h3>
+        <p>Lecture et correspondance FDES</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num" id="s3">3</div>
+      <div>
+        <h3>Téléchargez le résultat</h3>
+        <p>DPGF enrichi avec colonnes FDES</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="uploads">
+    <!-- CCTP -->
+    <div class="upload-zone" id="zone-cctp" ondragover="handleDragOver(event,'cctp')" ondragleave="handleDragLeave(event,'cctp')" ondrop="handleDrop(event,'cctp')">
+      <input type="file" id="input-cctp" accept=".pdf" onchange="handleFile(event,'cctp')">
+      <div class="upload-icon">
+        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+      </div>
+      <div class="upload-label">CCTP</div>
+      <div class="upload-hint">Cahier des Clauses Techniques<br>Format PDF</div>
+      <div class="upload-name" id="name-cctp"></div>
+    </div>
+
+    <!-- DPGF -->
+    <div class="upload-zone" id="zone-dpgf" ondragover="handleDragOver(event,'dpgf')" ondragleave="handleDragLeave(event,'dpgf')" ondrop="handleDrop(event,'dpgf')">
+      <input type="file" id="input-dpgf" accept=".xlsx,.xls" onchange="handleFile(event,'dpgf')">
+      <div class="upload-icon">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+      </div>
+      <div class="upload-label">DPGF</div>
+      <div class="upload-hint">Décomposition du Prix Global<br>Format Excel (.xlsx)</div>
+      <div class="upload-name" id="name-dpgf"></div>
+    </div>
+  </div>
+
+  <div class="config-panel">
+    <h3>Paramètres</h3>
+    <div class="config-grid">
+      <div class="config-item">
+        <label>Nombre de FDES par ligne</label>
+        <select id="nb-fdes">
+          <option value="1">1 FDES (la plus pertinente)</option>
+          <option value="2" selected>2 FDES (les 2 meilleures)</option>
+          <option value="3">3 FDES (pour comparaison)</option>
+        </select>
+      </div>
+      <div class="config-item">
+        <label>Gestion lignes sans correspondance</label>
+        <select id="no-match">
+          <option value="na" selected>Indiquer "Non applicable"</option>
+          <option value="approx">Proposer la plus proche</option>
+          <option value="empty">Laisser vide</option>
+        </select>
+      </div>
+      <div class="config-item">
+        <label>Lignes multi-matériaux</label>
+        <select id="multi">
+          <option value="duplicate" selected>Dupliquer la ligne entière</option>
+          <option value="columns">Ajouter des colonnes</option>
+          <option value="ignore">Ne pas détecter</option>
+        </select>
+      </div>
+      <div class="config-item">
+        <label>Niveau de détail CCTP</label>
+        <select id="detail">
+          <option value="short" selected>Court (1–2 phrases par ligne)</option>
+          <option value="long">Détaillé (matériaux, localisation)</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <button class="cta" id="btn-run" onclick="runAnalysis()" disabled>
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+    Lancer l'analyse FDES
+  </button>
+
+  <!-- PROGRESS -->
+  <div id="progress-area">
+    <div class="progress-header">
+      <div class="spinner" id="spinner"></div>
+      <div>
+        <div class="progress-label" id="progress-label">Initialisation…</div>
+        <div class="progress-sub" id="progress-sub">Préparation des fichiers</div>
+      </div>
+    </div>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar" id="progress-bar"></div>
+    </div>
+    <div id="log"></div>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="result-area">
+    <div class="result-header">
+      <div class="result-title">Résultat de l'analyse</div>
+      <div class="result-stats">
+        <div class="stat">
+          <span class="stat-n" id="stat-lignes">—</span>
+          <span class="stat-l">Lignes traitées</span>
+        </div>
+        <div class="stat">
+          <span class="stat-n" id="stat-fdes">—</span>
+          <span class="stat-l">FDES associées</span>
+        </div>
+        <div class="stat">
+          <span class="stat-n" id="stat-dup">—</span>
+          <span class="stat-l">Lignes dupliquées</span>
+        </div>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table id="preview-table">
+        <thead>
+          <tr>
+            <th>Réf.</th>
+            <th>Désignation</th>
+            <th>Détail CCTP</th>
+            <th>FDES 1</th>
+            <th>FDES 2</th>
+          </tr>
+        </thead>
+        <tbody id="preview-body"></tbody>
+      </table>
+    </div>
+    <div>
+      <button class="btn-download" id="btn-download" onclick="downloadResult()">
+        <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Télécharger le DPGF enrichi
+      </button>
+      <button class="btn-reset" onclick="resetAll()">Nouvelle analyse</button>
+    </div>
+  </div>
+</main>
+
+<footer>
+  FDES Matcher — Prototype IA · Données INIES · Usage professionnel uniquement
+</footer>
+
+<script>
+const files = { cctp: null, dpgf: null };
+let resultWorkbook = null;
+let enrichedRows = [];
+
+function handleDragOver(e, type) {
+  e.preventDefault();
+  document.getElementById('zone-' + type).classList.add('dragover');
+}
+function handleDragLeave(e, type) {
+  document.getElementById('zone-' + type).classList.remove('dragover');
+}
+function handleDrop(e, type) {
+  e.preventDefault();
+  document.getElementById('zone-' + type).classList.remove('dragover');
+  const f = e.dataTransfer.files[0];
+  if (f) setFile(type, f);
+}
+function handleFile(e, type) {
+  const f = e.target.files[0];
+  if (f) setFile(type, f);
+}
+
+function setFile(type, f) {
+  files[type] = f;
+  const zone = document.getElementById('zone-' + type);
+  zone.classList.add('has-file');
+  document.getElementById('name-' + type).textContent = f.name;
+  checkReady();
+}
+
+function checkReady() {
+  document.getElementById('btn-run').disabled = !(files.cctp && files.dpgf);
+}
+
+function setProgress(label, sub, pct) {
+  document.getElementById('progress-label').textContent = label;
+  document.getElementById('progress-sub').textContent = sub;
+  document.getElementById('progress-bar').style.width = pct + '%';
+}
+
+function addLog(msg, type = '') {
+  const log = document.getElementById('log');
+  const div = document.createElement('div');
+  div.className = 'log-entry ' + type;
+  div.innerHTML = `<span class="dot"></span><span>${msg}</span>`;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+}
+
+async function toBase64(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result.split(',')[1]);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+
+async function readExcelRows(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = (e) => {
+      try {
+        const wb = XLSX.read(e.target.result, { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const data = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+        res({ wb, ws, data, sheetName: wb.SheetNames[0] });
+      } catch(err) { rej(err); }
+    };
+    r.readAsArrayBuffer(file);
+  });
+}
+
+async function callClaude(systemPrompt, userContent) {
+  const body = {
+    model: 'claude-sonnet-4-20250514',
+    max_tokens: 1000,
+    system: systemPrompt,
+    messages: [{ role: 'user', content: userContent }]
+  };
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  if (!resp.ok) throw new Error('API error: ' + resp.status);
+  const data = await resp.json();
+  return data.content.map(c => c.text || '').join('');
+}
+
+async function runAnalysis() {
+  document.getElementById('btn-run').disabled = true;
+  document.getElementById('progress-area').style.display = 'block';
+  document.getElementById('result-area').style.display = 'none';
+  document.getElementById('log').innerHTML = '';
+
+  const nbFdes = document.getElementById('nb-fdes').value;
+  const noMatch = document.getElementById('no-match').value;
+  const multi = document.getElementById('multi').value;
+  const detail = document.getElementById('detail').value;
+
+  try {
+    // ── Étape 1 : lire le DPGF ──
+    setProgress('Lecture du DPGF…', 'Analyse de la structure Excel', 10);
+    addLog('Lecture du fichier DPGF…');
+    const { wb, ws, data, sheetName } = await readExcelRows(files.dpgf);
+    addLog(`${data.length} lignes détectées dans le DPGF`, 'done');
+
+    // ── Étape 2 : encoder le CCTP en base64 ──
+    setProgress('Chargement du CCTP…', 'Encodage du PDF pour l\'IA', 25);
+    addLog('Encodage du CCTP PDF…');
+    const cctpB64 = await toBase64(files.cctp);
+    addLog('CCTP prêt pour analyse', 'done');
+
+    // ── Étape 3 : extraire lignes significatives ──
+    setProgress('Extraction des postes…', 'Identification des lignes d\'ouvrages', 35);
+    const lignesSignificatives = [];
+    for (let i = 0; i < data.length; i++) {
+      const row = data[i];
+      const desig = String(row[1] || '').trim();
+      if (desig && desig.length > 3) {
+        lignesSignificatives.push({ idx: i, ref: String(row[0] || ''), desig });
+      }
+    }
+    addLog(`${lignesSignificatives.length} postes d'ouvrages identifiés`);
+
+    // ── Étape 4 : appel Claude par batch ──
+    setProgress('Analyse IA en cours…', 'Correspondance FDES par lot', 50);
+    addLog('Envoi à l\'IA pour analyse FDES…');
+
+    const batchSize = 20;
+    const results = {};
+
+    for (let b = 0; b < lignesSignificatives.length; b += batchSize) {
+      const batch = lignesSignificatives.slice(b, b + batchSize);
+      const pct = 50 + Math.round((b / lignesSignificatives.length) * 35);
+      setProgress('Analyse IA en cours…', `Lot ${Math.floor(b/batchSize)+1} / ${Math.ceil(lignesSignificatives.length/batchSize)}`, pct);
+
+      const lignesJson = batch.map(l => `${l.idx}|${l.ref}|${l.desig}`).join('\n');
+
+      const systemPrompt = `Tu es un expert en analyse environnementale du bâtiment (ACV, FDES, base INIES).
+Tu reçois un CCTP en PDF et une liste de lignes d'un DPGF.
+Pour chaque ligne, tu dois :
+1. Rédiger un détail technique court (${detail === 'short' ? '1 à 2 phrases' : '3 à 4 phrases avec matériaux, localisation et specs'}) basé sur le CCTP.
+2. Proposer ${nbFdes} FDES pertinente(s) depuis la base INIES avec leur ID numérique.
+3. Indiquer si la ligne concerne plusieurs matériaux distincts (multi=true/false).
+4. Si multi=true et paramètre multi="${multi}", lister les FDES supplémentaires.
+
+Gestion sans correspondance : ${noMatch === 'na' ? 'indiquer "Non applicable"' : noMatch === 'approx' ? 'proposer la FDES la plus proche même approximative' : 'laisser vide'}.
+
+IMPORTANT : Réponds UNIQUEMENT en JSON valide, sans markdown, sans backticks.
+Format attendu (tableau) :
+[
+  {
+    "idx": 5,
+    "detail": "texte court du poste",
+    "fdes": [
+      {"nom": "Panneau isolant en fibres de bois [rigide] — DED", "id": "32007", "approx": false},
+      {"nom": "Enduit minéral de façade — DED", "id": "31862", "approx": false}
+    ],
+    "multi": false,
+    "fdes_supplementaires": []
+  }
+]`;
+
+      const userContent = [
+        {
+          type: 'document',
+          source: { type: 'base64', media_type: 'application/pdf', data: cctpB64 }
+        },
+        {
+          type: 'text',
+          text: `Analyse ces lignes du DPGF (format idx|ref|designation) :\n${lignesJson}\n\nRéponds uniquement en JSON valide.`
+        }
+      ];
+
+      try {
+        const raw = await callClaude(systemPrompt, userContent);
+        const clean = raw.replace(/```json|```/g, '').trim();
+        const parsed = JSON.parse(clean);
+        parsed.forEach(item => { results[item.idx] = item; });
+        addLog(`Lot ${Math.floor(b/batchSize)+1} analysé — ${parsed.length} postes traités`, 'done');
+      } catch(err) {
+        addLog(`Lot ${Math.floor(b/batchSize)+1} — erreur: ${err.message}`, 'warn');
+      }
+    }
+
+    // ── Étape 5 : construire le nouveau classeur ──
+    setProgress('Construction du fichier…', 'Intégration des FDES dans le DPGF', 90);
+    addLog('Génération du fichier enrichi…');
+
+    const newRows = [];
+    let statFdes = 0, statDup = 0;
+
+    const header = [...(data[0] || [])];
+    while (header.length < 9) header.push('');
+    header.push('Détail CCTP', 'FDES 1 — Nom (ID INIES)', 'FDES 2 — Nom (ID INIES)');
+    newRows.push(header);
+
+    enrichedRows = [];
+
+    for (let i = 1; i < data.length; i++) {
+      const row = [...data[i]];
+      while (row.length < 9) row.push('');
+      const res = results[i];
+
+      if (!res) {
+        newRows.push([...row, '', '', '']);
+        enrichedRows.push({ ref: row[0], desig: row[1], detail: '', f1: '', f2: '', isDup: false });
+        continue;
+      }
+
+      const detail_text = res.detail || '';
+      const fdes = res.fdes || [];
+      const f1 = fdes[0] ? `${fdes[0].nom}  |  ID INIES : ${fdes[0].id}` : (noMatch === 'na' ? 'Non applicable' : '');
+      const f2 = fdes[1] ? `${fdes[1].nom}  |  ID INIES : ${fdes[1].id}` : (noMatch === 'na' ? 'Non applicable' : '');
+      if (fdes[0] && fdes[0].nom !== 'Non applicable') statFdes++;
+
+      newRows.push([...row, detail_text, f1, f2]);
+      enrichedRows.push({ ref: row[0], desig: row[1], detail: detail_text, f1, f2, isDup: false });
+
+      // Lignes dupliquées pour multi-matériaux
+      if (multi === 'duplicate' && res.multi && res.fdes_supplementaires && res.fdes_supplementaires.length > 0) {
+        res.fdes_supplementaires.forEach(fdes_sup => {
+          const dupRow = [...row, '(ligne dupliquée — même poste)', `${fdes_sup.nom}  |  ID INIES : ${fdes_sup.id}`, `↳ ${fdes_sup.label || ''}` ];
+          newRows.push(dupRow);
+          enrichedRows.push({ ref: row[0], desig: row[1], detail: '(dupliqué)', f1: `${fdes_sup.nom} | ${fdes_sup.id}`, f2: fdes_sup.label || '', isDup: true });
+          statDup++; statFdes++;
+        });
+      }
+    }
+
+    // Créer le workbook final
+    const newWs = XLSX.utils.aoa_to_sheet(newRows);
+    newWs['!cols'] = [
+      {wch:8},{wch:40},{wch:6},{wch:8},{wch:10},{wch:12},{wch:12},{wch:12},{wch:12},
+      {wch:35},{wch:45},{wch:45}
+    ];
+    const newWb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(newWb, newWs, 'DPGF enrichi');
+    resultWorkbook = newWb;
+
+    // ── Étape 6 : affichage résultats ──
+    setProgress('Terminé !', 'Fichier prêt', 100);
+    document.getElementById('spinner').style.animation = 'none';
+    document.getElementById('spinner').style.borderColor = 'var(--green)';
+    addLog('Fichier DPGF enrichi généré avec succès !', 'done');
+
+    document.getElementById('stat-lignes').textContent = lignesSignificatives.length;
+    document.getElementById('stat-fdes').textContent = statFdes;
+    document.getElementById('stat-dup').textContent = statDup;
+
+    // Prévisualisation (20 premières lignes non-header)
+    const tbody = document.getElementById('preview-body');
+    tbody.innerHTML = '';
+    const preview = enrichedRows.filter(r => r.desig).slice(0, 20);
+    preview.forEach(r => {
+      const tr = document.createElement('tr');
+      const f1Class = !r.f1 ? 'fdes-na' : r.isDup ? 'fdes-dup' : r.f1.includes('Non applicable') ? 'fdes-na' : 'fdes-exact';
+      const f2Class = !r.f2 ? 'fdes-na' : r.f2.includes('Non applicable') ? 'fdes-na' : 'fdes-exact';
+      tr.innerHTML = `
+        <td style="white-space:nowrap;color:var(--ink-muted)">${r.ref || ''}</td>
+        <td style="max-width:200px">${String(r.desig).slice(0,80)}${r.desig.length>80?'…':''}</td>
+        <td style="max-width:160px;color:var(--ink-muted)">${String(r.detail||'').slice(0,60)}${(r.detail||'').length>60?'…':''}</td>
+        <td><span class="fdes-badge ${f1Class}">${r.f1 ? String(r.f1).slice(0,50) : '—'}</span></td>
+        <td><span class="fdes-badge ${f2Class}">${r.f2 ? String(r.f2).slice(0,50) : '—'}</span></td>`;
+      tbody.appendChild(tr);
+    });
+
+    document.getElementById('result-area').style.display = 'block';
+
+    // Marquer étapes
+    document.getElementById('s1').className = 'step-num done';
+    document.getElementById('s2').className = 'step-num done';
+    document.getElementById('s3').className = 'step-num active';
+
+  } catch(err) {
+    setProgress('Erreur', err.message, 0);
+    addLog('Erreur : ' + err.message, 'warn');
+    document.getElementById('btn-run').disabled = false;
+  }
+}
+
+function downloadResult() {
+  if (!resultWorkbook) return;
+  const baseName = (files.dpgf ? files.dpgf.name.replace(/\.[^.]+$/, '') : 'DPGF');
+  XLSX.writeFile(resultWorkbook, baseName + '_FDES.xlsx');
+}
+
+function resetAll() {
+  files.cctp = null; files.dpgf = null;
+  resultWorkbook = null; enrichedRows = [];
+  ['cctp','dpgf'].forEach(t => {
+    document.getElementById('zone-'+t).classList.remove('has-file');
+    document.getElementById('name-'+t).textContent = '';
+    document.getElementById('input-'+t).value = '';
+  });
+  document.getElementById('progress-area').style.display = 'none';
+  document.getElementById('result-area').style.display = 'none';
+  document.getElementById('log').innerHTML = '';
+  document.getElementById('btn-run').disabled = true;
+  document.getElementById('s1').className = 'step-num active';
+  document.getElementById('s2').className = 'step-num';
+  document.getElementById('s3').className = 'step-num';
+}
+</script>
+</body>
+</html>
